@@ -3,12 +3,25 @@
 import { useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import useSWR from 'swr'
+import Link from 'next/link'
 import { PageHeader } from '@/components/page-header'
 import { StatusCodeBadge, MethodBadge } from '@/components/status-badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ChevronLeft, ChevronRight, Filter } from 'lucide-react'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
+import { ChevronLeft, ChevronRight, Filter, Plus } from 'lucide-react'
+import { toast } from 'sonner'
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json())
 
@@ -29,6 +42,13 @@ export default function LogsPage() {
   const [page, setPage] = useState(1)
   const [statusFilter, setStatusFilter] = useState<string>('all')
 
+  // create log state
+  const [createOpen, setCreateOpen] = useState(false)
+  const [logEndpoint, setLogEndpoint] = useState(endpointId || '')
+  const [logStatus, setLogStatus] = useState('200')
+  const [logResponse, setLogResponse] = useState('0')
+  const [submittingLog, setSubmittingLog] = useState(false)
+
   const params = new URLSearchParams()
   if (endpointId) params.set('endpointId', endpointId)
   if (projectId) params.set('projectId', projectId)
@@ -36,7 +56,31 @@ export default function LogsPage() {
   params.set('page', page.toString())
   params.set('limit', '25')
 
-  const { data, isLoading } = useSWR(`/api/logs?${params.toString()}`, fetcher)
+  const { data, isLoading, mutate } = useSWR(`/api/logs?${params.toString()}`, fetcher)
+  const { data: teamsData } = useSWR('/api/teams', fetcher)
+  const { data: projectsData } = useSWR('/api/projects', fetcher)
+
+  // available endpoints for log creation (scope by project if selected)
+  const endpointsUrl = projectId ? `/api/endpoints?projectId=${projectId}` : '/api/endpoints'
+  const { data: endpointsData } = useSWR(endpointsUrl, fetcher)
+
+  // determine if current context has at least one editable endpoint/project
+  let hasWriteAccess = false
+  if (endpointId && endpointsData?.endpoints) {
+    hasWriteAccess = endpointsData.endpoints.some((ep: any) => {
+      const proj = projectsData?.projects?.find((p: any) => p.id === ep.project_id)
+      return proj && (proj.role === 'owner' || proj.role === 'developer')
+    })
+  } else if (projectId) {
+    const pid = parseInt(projectId)
+    const proj = projectsData?.projects?.find((p: any) => p.id === pid)
+    hasWriteAccess = !!proj && (proj.role === 'owner' || proj.role === 'developer')
+  } else {
+    hasWriteAccess = teamsData?.teams?.some(
+      (t: Record<string, unknown>) =>
+        t.role === 'owner' || t.role === 'developer'
+    )
+  }
 
   return (
     <div>
@@ -70,9 +114,111 @@ export default function LogsPage() {
               </button>
             ))}
           </div>
+          {hasWriteAccess && (
+            <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+              <DialogTrigger asChild>
+                <Button size="sm" className="ml-4">
+                  <Plus className="mr-1 h-4 w-4" />
+                  Add Log
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Submit Log</DialogTitle>
+                  <DialogDescription>
+                    Manually add a log entry for an endpoint.
+                  </DialogDescription>
+                </DialogHeader>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault()
+                    setSubmittingLog(true)
+                    try {
+                      const res = await fetch('/api/logs', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          endpointId: parseInt(logEndpoint),
+                          statusCode: parseInt(logStatus),
+                          responseTime: parseInt(logResponse),
+                        }),
+                      })
+                      const json = await res.json()
+                      if (!res.ok) throw new Error(json.error || 'Failed')
+                      toast.success('Log submitted')
+                      setCreateOpen(false)
+                      setLogEndpoint('')
+                      setLogStatus('200')
+                      setLogResponse('0')
+                      mutate()
+                    } catch (err: unknown) {
+                      toast.error(err instanceof Error ? err.message : 'Could not submit log')
+                    } finally {
+                      setSubmittingLog(false)
+                    }
+                  }}
+                  className="flex flex-col gap-4"
+                >
+                  <div className="flex flex-col gap-2">
+                    <Label>Endpoint</Label>
+                    <select
+                      value={logEndpoint}
+                      onChange={(e) => setLogEndpoint(e.target.value)}
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground shadow-sm"
+                      required
+                    >
+                      <option value="">Select endpoint</option>
+                      {endpointsData?.endpoints?.map((ep: Record<string, unknown>) => (
+                        <option key={ep.id as number} value={ep.id as number}>
+                          {ep.name as string}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label>Status Code</Label>
+                    <Input
+                      type="number"
+                      value={logStatus}
+                      onChange={(e) => setLogStatus(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label>Response Time (ms)</Label>
+                    <Input
+                      type="number"
+                      value={logResponse}
+                      onChange={(e) => setLogResponse(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <DialogFooter>
+                    <Button type="submit" disabled={submittingLog}>
+                      {submittingLog ? 'Saving...' : 'Submit'}
+                    </Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
+          )}
         </div>
       </PageHeader>
 
+      {/* analytics summary */}
+      {data?.stats && (
+        <div className="mb-4 flex gap-6">
+          <div className="text-sm">
+            <span className="font-medium">Avg response:</span> {data.stats.avg_response_time}ms
+          </div>
+          <div className="text-sm">
+            <span className="font-medium">Success rate:</span> {data.stats.success_rate}%
+          </div>
+          <div className="text-sm">
+            <span className="font-medium">Total calls:</span> {data.total}
+          </div>
+        </div>
+      )}
       <Card>
         <CardHeader className="pb-2">
           <div className="flex items-center justify-between">

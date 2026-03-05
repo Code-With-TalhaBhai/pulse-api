@@ -31,3 +31,11 @@ export default function RootLayout({
     </html>
   )
 }
+
+
+
+
+
+// Cannot update a component (`LinkComponent`) while rendering a different component (`DashboardSidebar`). To locate the bad setState() call inside `DashboardSidebar`, follow the stack trace as described in https://react.dev/link/setstate-in-render
+
+// All users must be listed in the Add Team Member modal

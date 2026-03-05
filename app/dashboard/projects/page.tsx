@@ -26,6 +26,10 @@ const fetcher = (url: string) => fetch(url).then((r) => r.json())
 export default function ProjectsPage() {
   const { data, isLoading, mutate } = useSWR('/api/projects', fetcher)
   const { data: teamsData } = useSWR('/api/teams', fetcher)
+  const canCreateProject = teamsData?.teams?.some(
+    (t: Record<string, unknown>) =>
+      t.role === 'owner' || t.role === 'developer'
+  )
   const [createOpen, setCreateOpen] = useState(false)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -58,6 +62,7 @@ export default function ProjectsPage() {
   return (
     <div>
       <PageHeader title="Projects" description="Organize API endpoints by project">
+        {canCreateProject && (
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
           <DialogTrigger asChild>
             <Button>
@@ -81,11 +86,15 @@ export default function ProjectsPage() {
                   required
                 >
                   <option value="">Select a team</option>
-                  {teamsData?.teams?.map((t: Record<string, unknown>) => (
-                    <option key={t.id as number} value={t.id as number}>
-                      {t.name as string}
-                    </option>
-                  ))}
+                  {teamsData?.teams
+                    ?.filter((t: Record<string, unknown>) =>
+                      t.role === 'owner' || t.role === 'developer'
+                    )
+                    .map((t: Record<string, unknown>) => (
+                      <option key={t.id as number} value={t.id as number}>
+                        {t.name as string}
+                      </option>
+                    ))}
                 </select>
               </div>
               <div className="flex flex-col gap-2">
@@ -115,6 +124,7 @@ export default function ProjectsPage() {
             </form>
           </DialogContent>
         </Dialog>
+        )}
       </PageHeader>
 
       {isLoading ? (

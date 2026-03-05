@@ -8,7 +8,7 @@ export async function GET() {
 
   const sql = getDb()
   const projects = await sql`
-    SELECT p.id, p.name, p.description, p.created_at, t.name as team_name, t.id as team_id,
+    SELECT p.id, p.name, p.description, p.created_at, t.name as team_name, t.id as team_id, tm.role as role,
       (SELECT COUNT(*)::int FROM api_endpoints WHERE project_id = p.id) as endpoint_count,
       (SELECT COUNT(*)::int FROM api_endpoints WHERE project_id = p.id AND status = 'active') as active_endpoint_count
     FROM projects p
@@ -31,6 +31,15 @@ export async function POST(req: NextRequest) {
   }
 
   const sql = getDb()
+
+  // ensure user has permission to create a project on the specified team
+  const mem = await sql`
+    SELECT role FROM team_members WHERE team_id = ${teamId} AND user_id = ${user.id}
+  `
+  if (!mem[0] || (mem[0].role !== 'owner' && mem[0].role !== 'developer')) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+
   const [project] = await sql`
     INSERT INTO projects (team_id, name, description) 
     VALUES (${teamId}, ${name}, ${description || null})

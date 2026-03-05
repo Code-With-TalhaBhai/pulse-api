@@ -48,6 +48,8 @@ export async function GET(req: NextRequest) {
 
   let logs: LogRow[]
   let totalResult: { count: number }[]
+  // stats aggregates
+  let stats: { avg_response_time: number; success_rate: number }[] = []
 
   if (endpointNum !== null) {
     const where = buildWhere(`al.endpoint_id = ${endpointNum}`)
@@ -70,6 +72,15 @@ export async function GET(req: NextRequest) {
       WHERE ${where}
     `
     totalResult = (await sql(countSql)) as { count: number }[]
+
+    const statsSql = `
+      SELECT
+        COALESCE(ROUND(AVG(response_time))::int,0) as avg_response_time,
+        COALESCE(ROUND(COUNT(*) FILTER (WHERE status_code >= 200 AND status_code < 300)::numeric / NULLIF(COUNT(*)::numeric,0) * 100,1),0)::float as success_rate
+      FROM api_logs al
+      WHERE ${where}
+    `
+    stats = (await sql(statsSql)) as typeof stats
   } else if (projectNum !== null) {
     const where = buildWhere(`ae.project_id = ${projectNum}`)
     const sqlText = `
@@ -92,6 +103,16 @@ export async function GET(req: NextRequest) {
       WHERE ${where}
     `
     totalResult = (await sql(countSql)) as { count: number }[]
+
+    const statsSql = `
+      SELECT
+        COALESCE(ROUND(AVG(al.response_time))::int,0) as avg_response_time,
+        COALESCE(ROUND(COUNT(*) FILTER (WHERE al.status_code >= 200 AND al.status_code < 300)::numeric / NULLIF(COUNT(*)::numeric,0) * 100,1),0)::float as success_rate
+      FROM api_logs al
+      JOIN api_endpoints ae ON al.endpoint_id = ae.id
+      WHERE ${where}
+    `
+    stats = (await sql(statsSql)) as typeof stats
   } else {
     const where = buildWhere(`tm.user_id = ${user.id}`)
     const sqlText = `
@@ -119,6 +140,19 @@ export async function GET(req: NextRequest) {
       WHERE ${where}
     `
     totalResult = (await sql(countSql)) as { count: number }[]
+
+    const statsSql = `
+      SELECT
+        COALESCE(ROUND(AVG(al.response_time))::int,0) as avg_response_time,
+        COALESCE(ROUND(COUNT(*) FILTER (WHERE al.status_code >= 200 AND al.status_code < 300)::numeric / NULLIF(COUNT(*)::numeric,0) * 100,1),0)::float as success_rate
+      FROM api_logs al
+      JOIN api_endpoints ae ON al.endpoint_id = ae.id
+      JOIN projects p ON ae.project_id = p.id
+      JOIN teams t ON p.team_id = t.id
+      JOIN team_members tm ON tm.team_id = t.id
+      WHERE ${where}
+    `
+    stats = (await sql(statsSql)) as typeof stats
   }
 
   return NextResponse.json({
@@ -126,5 +160,36 @@ export async function GET(req: NextRequest) {
     total: totalResult[0].count,
     page,
     totalPages: Math.ceil(totalResult[0].count / limit),
+    stats: stats[0] || { avg_response_time: 0, success_rate: 0 },
   })
+}
+
+export async function POST(req: NextRequest) {
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const { endpointId, statusCode, responseTime } = await req.json()
+  if (!endpointId || statusCode === undefined || responseTime === undefined) {
+    return NextResponse.json({ error: 'endpointId, statusCode and responseTime are required' }, { status: 400 })
+  }
+
+  const sql = getDb()
+  // permission check: owner or developer
+  const perm = await sql`
+    SELECT tm.role FROM team_members tm
+    JOIN projects p ON p.team_id = tm.team_id
+    JOIN api_endpoints ae ON ae.project_id = p.id
+    WHERE ae.id = ${endpointId} AND tm.user_id = ${user.id}
+  `
+  if (!perm[0] || (perm[0].role !== 'owner' && perm[0].role !== 'developer')) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+
+  const [log] = await sql`
+    INSERT INTO api_logs (endpoint_id, status_code, response_time, created_by)
+    VALUES (${endpointId}, ${statusCode}, ${responseTime}, ${user.id})
+    RETURNING *
+  `
+
+  return NextResponse.json({ log }, { status: 201 })
 }

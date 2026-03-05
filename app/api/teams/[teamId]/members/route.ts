@@ -8,6 +8,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ team
 
   const { teamId } = await params
   const sql = getDb()
+
+  // require that requester is a member of the team
+  const check = await sql`
+    SELECT id FROM team_members WHERE team_id = ${parseInt(teamId)} AND user_id = ${user.id}
+  `
+  if (check.length === 0) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+
   const members = await sql`
     SELECT tm.id, tm.role, tm.created_at, u.id as user_id, u.name, u.email
     FROM team_members tm

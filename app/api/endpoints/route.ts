@@ -50,6 +50,16 @@ export async function POST(req: NextRequest) {
   }
 
   const sql = getDb()
+  // check that the user is owner or developer on the team that owns the project
+  const roleRows = await sql`
+    SELECT tm.role FROM team_members tm
+    JOIN projects p ON p.team_id = tm.team_id
+    WHERE p.id = ${projectId} AND tm.user_id = ${user.id}
+  `
+  if (!roleRows[0] || (roleRows[0].role !== 'owner' && roleRows[0].role !== 'developer')) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+
   const [endpoint] = await sql`
     INSERT INTO api_endpoints (project_id, name, method, url, expected_response_time) 
     VALUES (${projectId}, ${name}, ${method}, ${url}, ${expectedResponseTime || 200})

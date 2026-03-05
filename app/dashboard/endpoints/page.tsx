@@ -32,6 +32,15 @@ export default function EndpointsPage() {
 
   const { data, isLoading, mutate } = useSWR(url, fetcher)
   const { data: projectsData } = useSWR('/api/projects', fetcher)
+  const writableProjects = projectsData?.projects?.filter(
+    (p: Record<string, unknown>) =>
+      p.role === 'owner' || p.role === 'developer'
+  )
+  let canCreateEndpoint = writableProjects && writableProjects.length > 0
+  if (projectId) {
+    const pid = parseInt(projectId)
+    canCreateEndpoint = writableProjects?.some((p: any) => p.id === pid) ?? false
+  }
   const [createOpen, setCreateOpen] = useState(false)
   const [form, setForm] = useState({
     projectId: projectId || '',
@@ -71,6 +80,7 @@ export default function EndpointsPage() {
   return (
     <div>
       <PageHeader title="API Endpoints" description="Monitor and manage all your API endpoints">
+        {canCreateEndpoint && (
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
           <DialogTrigger asChild>
             <Button>
@@ -93,7 +103,7 @@ export default function EndpointsPage() {
                   required
                 >
                   <option value="">Select project</option>
-                  {projectsData?.projects?.map((p: Record<string, unknown>) => (
+                  {writableProjects?.map((p: Record<string, unknown>) => (
                     <option key={p.id as number} value={p.id as number}>
                       {p.name as string}
                     </option>
@@ -149,6 +159,7 @@ export default function EndpointsPage() {
             </form>
           </DialogContent>
         </Dialog>
+        )}
       </PageHeader>
 
       {isLoading ? (
