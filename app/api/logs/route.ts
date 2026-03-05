@@ -193,3 +193,56 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ log }, { status: 201 })
 }
+
+export async function PATCH(req: NextRequest) {
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const { id, statusCode, responseTime } = await req.json()
+  if (!id || statusCode === undefined || responseTime === undefined) {
+    return NextResponse.json({ error: 'id, statusCode and responseTime required' }, { status: 400 })
+  }
+
+  const sql = getDb()
+  const perm = await sql`
+    SELECT tm.role FROM team_members tm
+    JOIN projects p ON p.team_id = tm.team_id
+    JOIN api_endpoints ae ON ae.project_id = p.id
+    JOIN api_logs al ON al.endpoint_id = ae.id
+    WHERE al.id = ${id} AND tm.user_id = ${user.id}
+  `
+  if (!perm[0] || (perm[0].role !== 'owner' && perm[0].role !== 'developer')) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+
+  const [updated] = await sql`
+    UPDATE api_logs SET status_code = ${statusCode}, response_time = ${responseTime}
+    WHERE id = ${id}
+    RETURNING *
+  `
+
+  return NextResponse.json({ log: updated })
+}
+
+export async function DELETE(req: NextRequest) {
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const { id } = await req.json()
+  if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 })
+
+  const sql = getDb()
+  const perm = await sql`
+    SELECT tm.role FROM team_members tm
+    JOIN projects p ON p.team_id = tm.team_id
+    JOIN api_endpoints ae ON ae.project_id = p.id
+    JOIN api_logs al ON al.endpoint_id = ae.id
+    WHERE al.id = ${id} AND tm.user_id = ${user.id}
+  `
+  if (!perm[0] || (perm[0].role !== 'owner' && perm[0].role !== 'developer')) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+
+  await sql`DELETE FROM api_logs WHERE id = ${id}`
+  return NextResponse.json({ success: true })
+}

@@ -20,7 +20,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { Plus, FileText, Clock, AlertTriangle, Loader2, ExternalLink } from 'lucide-react'
+import { DeleteDialog } from '@/components/ui/delete-dialog'
+import { Plus, FileText, Clock, AlertTriangle, Loader2, ExternalLink, Edit3, Trash } from 'lucide-react'
 import { toast } from 'sonner'
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json())
@@ -51,6 +52,24 @@ export default function EndpointsPage() {
   })
   const [creating, setCreating] = useState(false)
 
+  // edit endpoint state
+  const [editOpen, setEditOpen] = useState(false)
+  const [editId, setEditId] = useState<number | null>(null)
+  const [editForm, setEditForm] = useState({
+    name: '',
+    method: 'GET',
+    url: '',
+    expectedResponseTime: '200',
+    status: 'active',
+  })
+  const [editing, setEditing] = useState(false)
+
+  // delete endpoint state
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteId, setDeleteId] = useState<number | null>(null)
+  const [deleteName, setDeleteName] = useState('')
+  const [deleting, setDeleting] = useState(false)
+
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
     setCreating(true)
@@ -74,6 +93,55 @@ export default function EndpointsPage() {
       toast.error(err instanceof Error ? err.message : 'Failed to create endpoint')
     } finally {
       setCreating(false)
+    }
+  }
+
+  async function handleEdit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!editId) return
+    setEditing(true)
+    try {
+      const res = await fetch('/api/endpoints', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: editId,
+          ...editForm,
+          expectedResponseTime: parseInt(editForm.expectedResponseTime),
+        }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error)
+      toast.success('Endpoint updated')
+      setEditOpen(false)
+      mutate()
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to update endpoint')
+    } finally {
+      setEditing(false)
+    }
+  }
+
+  // delete dialog handlers
+  async function handleDeleteEndpoint() {
+    if (!deleteId) return
+    setDeleting(true)
+    try {
+      const res = await fetch('/api/endpoints', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: deleteId }),
+      })
+      if (!res.ok) throw new Error('failed')
+      toast.success('Endpoint deleted')
+      mutate()
+    } catch {
+      toast.error('Could not delete endpoint')
+    } finally {
+      setDeleting(false)
+      setDeleteOpen(false)
+      setDeleteId(null)
+      setDeleteName('')
     }
   }
 
@@ -160,6 +228,80 @@ export default function EndpointsPage() {
           </DialogContent>
         </Dialog>
         )}
+        {/* edit endpoint dialog */}
+        <Dialog open={editOpen} onOpenChange={setEditOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Edit Endpoint</DialogTitle>
+              <DialogDescription>Update endpoint details.</DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleEdit} className="flex flex-col gap-4">
+              <div className="flex flex-col gap-2">
+                <Label>Endpoint Name</Label>
+                <Input
+                  value={editForm.name}
+                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="flex gap-3">
+                <div className="flex w-28 flex-col gap-2">
+                  <Label>Method</Label>
+                  <select
+                    value={editForm.method}
+                    onChange={(e) => setEditForm({ ...editForm, method: e.target.value })}
+                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground shadow-sm"
+                  >
+                    {['GET', 'POST', 'PUT', 'DELETE', 'PATCH'].map((m) => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex flex-1 flex-col gap-2">
+                  <Label>URL</Label>
+                  <Input
+                    value={editForm.url}
+                    onChange={(e) => setEditForm({ ...editForm, url: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label>Expected Response Time (ms)</Label>
+                <Input
+                  type="number"
+                  value={editForm.expectedResponseTime}
+                  onChange={(e) => setEditForm({ ...editForm, expectedResponseTime: e.target.value })}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label>Status</Label>
+                <select
+                  value={editForm.status}
+                  onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
+                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground shadow-sm"
+                >
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </div>
+              <DialogFooter>
+                <Button type="submit" disabled={editing}>
+                  {editing ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+        {/* delete endpoint dialog */}
+        <DeleteDialog
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          title="Delete Endpoint"
+          description={`Are you sure you want to delete endpoint "${deleteName}"? This action cannot be undone.`}
+          loading={deleting}
+          onConfirm={handleDeleteEndpoint}
+        />
       </PageHeader>
 
       {isLoading ? (
@@ -194,6 +336,34 @@ export default function EndpointsPage() {
                         Project: {ep.project_name as string}
                       </p>
                     </div>
+                    {writableProjects?.some((p: any) => p.id === ep.project_id) && (
+                      <div className="ml-auto flex items-center gap-2">
+                        <button
+                          onClick={() => {
+                            setEditId(ep.id as number)
+                            setEditForm({
+                              name: ep.name as string,
+                              method: ep.method as string,
+                              url: ep.url as string,
+                              expectedResponseTime: (ep.expected_response_time as number).toString(),
+                              status: ep.status as 'active' | 'inactive',
+                            })
+                            setEditOpen(true)
+                          }}
+                        >
+                          <Edit3 className="h-4 w-4 text-muted-foreground" />
+                        </button>
+                        <button
+                          onClick={() => {
+                            setDeleteId(ep.id as number)
+                            setDeleteName(ep.name as string)
+                            setDeleteOpen(true)
+                          }}
+                        >
+                          <Trash className="h-4 w-4 text-red-500" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center gap-4">
                     <div className="flex items-center gap-1.5 text-xs text-muted-foreground">

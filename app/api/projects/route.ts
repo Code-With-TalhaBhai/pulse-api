@@ -48,3 +48,47 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ project }, { status: 201 })
 }
+
+export async function PATCH(req: NextRequest) {
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const { id, name, description } = await req.json()
+  if (!id || !name) return NextResponse.json({ error: 'id and name required' }, { status: 400 })
+
+  const sql = getDb()
+  const perm = await sql`
+    SELECT tm.role FROM team_members tm
+    JOIN projects p ON p.team_id = tm.team_id
+    WHERE p.id = ${id} AND tm.user_id = ${user.id}
+  `
+  if (!perm[0] || (perm[0].role !== 'owner' && perm[0].role !== 'developer')) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+
+  const [updated] = await sql`
+    UPDATE projects SET name = ${name}, description = ${description || null} WHERE id = ${id} RETURNING *
+  `
+  return NextResponse.json({ project: updated })
+}
+
+export async function DELETE(req: NextRequest) {
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const { id } = await req.json()
+  if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 })
+
+  const sql = getDb()
+  const perm = await sql`
+    SELECT tm.role FROM team_members tm
+    JOIN projects p ON p.team_id = tm.team_id
+    WHERE p.id = ${id} AND tm.user_id = ${user.id}
+  `
+  if (!perm[0] || (perm[0].role !== 'owner' && perm[0].role !== 'developer')) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+
+  await sql`DELETE FROM projects WHERE id = ${id}`
+  return NextResponse.json({ success: true })
+}

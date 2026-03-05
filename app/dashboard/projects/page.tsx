@@ -18,7 +18,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { Plus, FolderOpen, Globe, Loader2 } from 'lucide-react'
+import { DeleteDialog } from '@/components/ui/delete-dialog'
+import { Plus, FolderOpen, Globe, Loader2, Edit3, Trash } from 'lucide-react'
 import { toast } from 'sonner'
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json())
@@ -35,6 +36,19 @@ export default function ProjectsPage() {
   const [description, setDescription] = useState('')
   const [teamId, setTeamId] = useState('')
   const [creating, setCreating] = useState(false)
+
+  // edit state
+  const [editOpen, setEditOpen] = useState(false)
+  const [editId, setEditId] = useState<number | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editDescription, setEditDescription] = useState('')
+  const [editing, setEditing] = useState(false)
+
+  // delete project state
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteId, setDeleteId] = useState<number | null>(null)
+  const [deleteName, setDeleteName] = useState('')
+  const [deleting, setDeleting] = useState(false)
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
@@ -56,6 +70,50 @@ export default function ProjectsPage() {
       toast.error(err instanceof Error ? err.message : 'Failed to create project')
     } finally {
       setCreating(false)
+    }
+  }
+
+  async function handleEdit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!editId) return
+    setEditing(true)
+    try {
+      const res = await fetch('/api/projects', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: editId, name: editName, description: editDescription }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error)
+      toast.success('Project updated')
+      setEditOpen(false)
+      mutate()
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to update project')
+    } finally {
+      setEditing(false)
+    }
+  }
+
+  async function handleDeleteProject() {
+    if (!deleteId) return
+    setDeleting(true)
+    try {
+      const res = await fetch('/api/projects', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: deleteId }),
+      })
+      if (!res.ok) throw new Error('failed')
+      toast.success('Project deleted')
+      mutate()
+    } catch {
+      toast.error('Could not delete project')
+    } finally {
+      setDeleting(false)
+      setDeleteOpen(false)
+      setDeleteId(null)
+      setDeleteName('')
     }
   }
 
@@ -125,6 +183,48 @@ export default function ProjectsPage() {
           </DialogContent>
         </Dialog>
         )}
+        {/* edit project dialog */}
+        <Dialog open={editOpen} onOpenChange={setEditOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Edit Project</DialogTitle>
+              <DialogDescription>Modify project details.</DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleEdit} className="flex flex-col gap-4">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="project-name">Project Name</Label>
+                <Input
+                  id="project-name"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="project-desc">Description</Label>
+                <Input
+                  id="project-desc"
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                />
+              </div>
+              <DialogFooter>
+                <Button type="submit" disabled={editing}>
+                  {editing ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+        {/* delete project dialog */}
+        <DeleteDialog
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          title="Delete Project"
+          description={`Are you sure you want to delete project "${deleteName}"? This action cannot be undone.`}
+          loading={deleting}
+          onConfirm={handleDeleteProject}
+        />
       </PageHeader>
 
       {isLoading ? (
@@ -145,7 +245,32 @@ export default function ProjectsPage() {
               <CardHeader className="pb-2">
                 <div className="flex items-start justify-between">
                   <CardTitle className="text-base">{project.name as string}</CardTitle>
-                  <FolderOpen className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <div className="flex items-center gap-2">
+                    {((project.role === 'owner' || project.role === 'developer')) && (
+                      <>
+                        <button
+                          onClick={() => {
+                            setEditId(project.id as number)
+                            setEditName(project.name as string)
+                            setEditDescription((project.description as string) || '')
+                            setEditOpen(true)
+                          }}
+                        >
+                          <Edit3 className="h-4 w-4 text-muted-foreground" />
+                        </button>
+                        <button
+                          onClick={() => {
+                            setDeleteId(project.id as number)
+                            setDeleteName(project.name as string)
+                            setDeleteOpen(true)
+                          }}
+                        >
+                          <Trash className="h-4 w-4 text-red-500" />
+                        </button>
+                      </>
+                    )}
+                    <FolderOpen className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  </div>
                 </div>
                 {typeof project.description === 'string' && (
                   <p className="text-sm text-muted-foreground">{project.description}</p>

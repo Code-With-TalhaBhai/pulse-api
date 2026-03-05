@@ -20,7 +20,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { ChevronLeft, ChevronRight, Filter, Plus } from 'lucide-react'
+import { DeleteDialog } from '@/components/ui/delete-dialog'
+import { ChevronLeft, ChevronRight, Filter, Plus, Edit3, Trash } from 'lucide-react'
 import { toast } from 'sonner'
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json())
@@ -49,6 +50,18 @@ export default function LogsPage() {
   const [logResponse, setLogResponse] = useState('0')
   const [submittingLog, setSubmittingLog] = useState(false)
 
+  // editing existing log
+  const [editOpen, setEditOpen] = useState(false)
+  const [editId, setEditId] = useState<number | null>(null)
+  const [editStatus, setEditStatus] = useState('200')
+  const [editResponse, setEditResponse] = useState('0')
+  const [editSubmitting, setEditSubmitting] = useState(false)
+
+  // delete log state
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteId, setDeleteId] = useState<number | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
   const params = new URLSearchParams()
   if (endpointId) params.set('endpointId', endpointId)
   if (projectId) params.set('projectId', projectId)
@@ -57,6 +70,27 @@ export default function LogsPage() {
   params.set('limit', '25')
 
   const { data, isLoading, mutate } = useSWR(`/api/logs?${params.toString()}`, fetcher)
+
+  async function handleDeleteLog() {
+    if (!deleteId) return
+    setDeleting(true)
+    try {
+      const res = await fetch('/api/logs', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: deleteId }),
+      })
+      if (!res.ok) throw new Error('Failed')
+      toast.success('Log deleted')
+      mutate()
+    } catch {
+      toast.error('Could not delete')
+    } finally {
+      setDeleting(false)
+      setDeleteOpen(false)
+      setDeleteId(null)
+    }
+  }
   const { data: teamsData } = useSWR('/api/teams', fetcher)
   const { data: projectsData } = useSWR('/api/projects', fetcher)
 
@@ -202,8 +236,15 @@ export default function LogsPage() {
               </DialogContent>
             </Dialog>
           )}
-        </div>
-      </PageHeader>
+        </div>        {/* delete log dialog */}
+        <DeleteDialog
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          title="Delete Log Entry"
+          description="Are you sure you want to delete this log entry? This action cannot be undone."
+          loading={deleting}
+          onConfirm={handleDeleteLog}
+        />      </PageHeader>
 
       {/* analytics summary */}
       {data?.stats && (
@@ -250,6 +291,7 @@ export default function LogsPage() {
                       <th className="pb-2 pr-3 font-medium text-muted-foreground">Project</th>
                       <th className="pb-2 pr-3 font-medium text-muted-foreground">By</th>
                       <th className="pb-2 font-medium text-muted-foreground">Timestamp</th>
+                      {hasWriteAccess && <th className="pb-2 font-medium text-muted-foreground">Actions</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -279,11 +321,35 @@ export default function LogsPage() {
                         <td className="py-2 text-xs text-muted-foreground">
                           {formatDate(log.logged_at as string)}
                         </td>
+                        {hasWriteAccess && (
+                          <td className="py-2 pr-3">
+                            <div className="flex gap-2">
+                              <button
+                                onClick={() => {
+                                  setEditId(log.id as number)
+                                  setEditStatus((log.status_code as number).toString())
+                                  setEditResponse((log.response_time as number).toString())
+                                  setEditOpen(true)
+                                }}
+                              >
+                                <Edit3 className="h-4 w-4 text-muted-foreground" />
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setDeleteId(log.id as number)
+                                  setDeleteOpen(true)
+                                }}
+                              >
+                                <Trash className="h-4 w-4 text-red-500" />
+                              </button>
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     ))}
                     {data?.logs?.length === 0 && (
                       <tr>
-                        <td colSpan={7} className="py-8 text-center text-muted-foreground">
+                        <td colSpan={hasWriteAccess ? 8 : 7} className="py-8 text-center text-muted-foreground">
                           No logs found matching your filters.
                         </td>
                       </tr>
@@ -316,6 +382,68 @@ export default function LogsPage() {
                   </Button>
                 </div>
               )}
+
+              {/* edit log modal */}
+              <Dialog open={editOpen} onOpenChange={setEditOpen}>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Edit Log</DialogTitle>
+                    <DialogDescription>Modify status code or response time.</DialogDescription>
+                  </DialogHeader>
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault()
+                      if (!editId) return
+                      setEditSubmitting(true)
+                      try {
+                        const res = await fetch('/api/logs', {
+                          method: 'PATCH',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            id: editId,
+                            statusCode: parseInt(editStatus),
+                            responseTime: parseInt(editResponse),
+                          }),
+                        })
+                        const json = await res.json()
+                        if (!res.ok) throw new Error(json.error || 'Failed')
+                        toast.success('Log updated')
+                        setEditOpen(false)
+                        mutate()
+                      } catch (err: unknown) {
+                        toast.error(err instanceof Error ? err.message : 'Could not update log')
+                      } finally {
+                        setEditSubmitting(false)
+                      }
+                    }}
+                    className="flex flex-col gap-4"
+                  >
+                    <div className="flex flex-col gap-2">
+                      <Label>Status Code</Label>
+                      <Input
+                        type="number"
+                        value={editStatus}
+                        onChange={(e) => setEditStatus(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      <Label>Response Time (ms)</Label>
+                      <Input
+                        type="number"
+                        value={editResponse}
+                        onChange={(e) => setEditResponse(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <DialogFooter>
+                      <Button type="submit" disabled={editSubmitting}>
+                        {editSubmitting ? 'Saving...' : 'Update'}
+                      </Button>
+                    </DialogFooter>
+                  </form>
+                </DialogContent>
+              </Dialog>
             </>
           )}
         </CardContent>

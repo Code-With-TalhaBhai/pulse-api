@@ -17,17 +17,28 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { Plus, Users, FolderOpen, Crown, Code, Eye, Loader2 } from 'lucide-react'
+import { DeleteDialog } from '@/components/ui/delete-dialog'
+import { Plus, Users, FolderOpen, Crown, Code, Eye, Loader2, Edit3, Trash } from 'lucide-react'
 import { toast } from 'sonner'
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json())
 
-function TeamMembersList({ teamId }: { teamId: number }) {
+function TeamMembersList({ teamId, userRole }: { teamId: number; userRole?: string }) {
   const { data, isLoading, mutate } = useSWR(`/api/teams/${teamId}/members`, fetcher)
+  const { data: meData } = useSWR('/api/auth/me', fetcher)
+  const currentUserId = meData?.id as number | undefined
+
   const [addOpen, setAddOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteMember, setDeleteMember] = useState<{ id: number; name: string } | null>(null)
+
+
   const [email, setEmail] = useState('')
   const [role, setRole] = useState('developer')
   const [adding, setAdding] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+
+  const isOwner = userRole === 'owner'
 
   async function handleAddMember(e: React.FormEvent) {
     e.preventDefault()
@@ -71,6 +82,7 @@ function TeamMembersList({ teamId }: { teamId: number }) {
     <div>
       <div className="mb-3 flex items-center justify-between">
         <h3 className="text-sm font-medium text-muted-foreground">Members</h3>
+        {isOwner && (
         <Dialog open={addOpen} onOpenChange={setAddOpen}>
           <DialogTrigger asChild>
             <Button variant="outline" size="sm">
@@ -115,9 +127,12 @@ function TeamMembersList({ teamId }: { teamId: number }) {
             </form>
           </DialogContent>
         </Dialog>
+        )}
       </div>
       <div className="flex flex-col gap-2">
-        {data?.members?.map((m: Record<string, unknown>) => (
+        {data?.members?.map((m: Record<string, unknown>) => {
+          const isSelf = currentUserId === (m.user_id as number)
+          return (
           <div
             key={m.id as number}
             className="flex items-center justify-between rounded-md border border-border bg-muted/30 px-3 py-2"
@@ -135,8 +150,69 @@ function TeamMembersList({ teamId }: { teamId: number }) {
               {roleIcon(m.role as string)}
               {m.role as string}
             </div>
+            {isOwner && (
+              <div className="flex gap-2">
+                <button
+                  onClick={() => {
+                    const newRole = prompt('Enter new role (owner/developer/viewer):', m.role as string)
+                    if (newRole && newRole !== m.role) {
+                      fetch(`/api/teams/${teamId}/members`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ memberId: m.id, newRole }),
+                      }).then((r) => r.ok && mutate())
+                    }
+                  }}
+                >
+                  <Edit3 className="h-4 w-4 text-muted-foreground" />
+                </button>
+                {!isSelf && (
+                <button
+                  onClick={() => {
+                    setDeleteMember({ id: m.id as number, name: m.name as string })
+                    setDeleteOpen(true)
+                  }}
+                >
+                  <Trash className="h-4 w-4 text-red-500" />
+                </button>
+                )}
+              </div>
+            )}
           </div>
-        ))}
+          )
+        })}
+        {/* delete confirmation dialog */}
+        <DeleteDialog
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          title="Remove Member"
+          description={
+            deleteMember
+              ? `Are you sure you want to remove ${deleteMember.name} from this team? This action cannot be undone.`
+              : ''
+          }
+          loading={deleting}
+          onConfirm={async () => {
+            if (!deleteMember) return
+            setDeleting(true)
+            try {
+              const res = await fetch(`/api/teams/${teamId}/members`, {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ memberId: deleteMember.id }),
+              })
+              if (!res.ok) throw new Error('failed')
+              toast.success('Member removed')
+              mutate()
+            } catch {
+              toast.error('Could not remove member')
+            } finally {
+              setDeleting(false)
+              setDeleteOpen(false)
+              setDeleteMember(null)
+            }
+          }}
+        />
       </div>
     </div>
   )
@@ -147,6 +223,18 @@ export default function TeamPage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [teamName, setTeamName] = useState('')
   const [creating, setCreating] = useState(false)
+
+  // edit team state
+  const [editTeamOpen, setEditTeamOpen] = useState(false)
+  const [editTeamId, setEditTeamId] = useState<number | null>(null)
+  const [editTeamName, setEditTeamName] = useState('')
+  const [editingTeam, setEditingTeam] = useState(false)
+
+  // delete team state
+  const [deleteTeamId, setDeleteTeamId] = useState<number | null>(null)
+  const [deleteTeamName, setDeleteTeamName] = useState('')
+  const [deleteTeamOpen, setDeleteTeamOpen] = useState(false)
+  const [deletingTeam, setDeletingTeam] = useState(false)
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
@@ -167,6 +255,28 @@ export default function TeamPage() {
       toast.error(err instanceof Error ? err.message : 'Failed to create team')
     } finally {
       setCreating(false)
+    }
+  }
+
+  async function handleEditTeam(e: React.FormEvent) {
+    e.preventDefault()
+    if (!editTeamId) return
+    setEditingTeam(true)
+    try {
+      const res = await fetch('/api/teams', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ teamId: editTeamId, name: editTeamName }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error)
+      toast.success('Team updated')
+      setEditTeamOpen(false)
+      mutate()
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to update team')
+    } finally {
+      setEditingTeam(false)
     }
   }
 
@@ -204,6 +314,59 @@ export default function TeamPage() {
             </form>
           </DialogContent>
         </Dialog>
+        {/* edit team dialog */}
+        <Dialog open={editTeamOpen} onOpenChange={setEditTeamOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Edit Team</DialogTitle>
+              <DialogDescription>Change the team name.</DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleEditTeam} className="flex flex-col gap-4">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="edit-team-name">Team Name</Label>
+                <Input
+                  id="edit-team-name"
+                  value={editTeamName}
+                  onChange={(e) => setEditTeamName(e.target.value)}
+                  required
+                />
+              </div>
+              <DialogFooter>
+                <Button type="submit" disabled={editingTeam}>
+                  {editingTeam ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+        {/* delete team dialog */}
+        <DeleteDialog
+          open={deleteTeamOpen}
+          onOpenChange={setDeleteTeamOpen}
+          title="Delete Team"
+          description={`Are you sure you want to delete team "${deleteTeamName}"? This action cannot be undone.`}
+          loading={deletingTeam}
+          onConfirm={async () => {
+            if (!deleteTeamId) return
+            setDeletingTeam(true)
+            try {
+              const res = await fetch('/api/teams', {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ teamId: deleteTeamId }),
+              })
+              if (!res.ok) throw new Error('failed')
+              toast.success('Team deleted')
+              mutate()
+            } catch {
+              toast.error('Could not delete team')
+            } finally {
+              setDeletingTeam(false)
+              setDeleteTeamOpen(false)
+              setDeleteTeamId(null)
+            }
+          }}
+        />
       </PageHeader>
 
       {isLoading ? (
@@ -224,9 +387,33 @@ export default function TeamPage() {
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-lg">{team.name as string}</CardTitle>
-                  <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium capitalize text-primary">
-                    {team.role as string}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium capitalize text-primary">
+                      {team.role as string}
+                    </span>
+                    {team.role === 'owner' && (
+                      <>
+                        <button
+                          onClick={() => {
+                            setEditTeamId(team.id as number)
+                            setEditTeamName(team.name as string)
+                            setEditTeamOpen(true)
+                          }}
+                        >
+                          <Edit3 className="h-4 w-4 text-muted-foreground" />
+                        </button>
+                        <button
+                          onClick={() => {
+                            setDeleteTeamId(team.id as number)
+                            setDeleteTeamName(team.name as string)
+                            setDeleteTeamOpen(true)
+                          }}
+                        >
+                          <Trash className="h-4 w-4 text-red-500" />
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
                 <div className="flex items-center gap-4 text-sm text-muted-foreground">
                   <span className="flex items-center gap-1">
@@ -240,7 +427,7 @@ export default function TeamPage() {
                 </div>
               </CardHeader>
               <CardContent>
-                <TeamMembersList teamId={team.id as number} />
+                <TeamMembersList teamId={team.id as number} userRole={team.role as string} />
               </CardContent>
             </Card>
           ))}

@@ -39,3 +39,43 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ team }, { status: 201 })
 }
+
+export async function PATCH(req: NextRequest) {
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const { teamId, name } = await req.json()
+  if (!teamId || !name) return NextResponse.json({ error: 'teamId and name required' }, { status: 400 })
+
+  const sql = getDb()
+  const roleRow = await sql`
+    SELECT role FROM team_members WHERE team_id = ${teamId} AND user_id = ${user.id}
+  `
+  if (!roleRow[0] || roleRow[0].role !== 'owner') {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+
+  const [updated] = await sql`
+    UPDATE teams SET name = ${name} WHERE id = ${teamId} RETURNING id, name, created_at
+  `
+  return NextResponse.json({ team: updated })
+}
+
+export async function DELETE(req: NextRequest) {
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const { teamId } = await req.json()
+  if (!teamId) return NextResponse.json({ error: 'teamId required' }, { status: 400 })
+
+  const sql = getDb()
+  const roleRow = await sql`
+    SELECT role FROM team_members WHERE team_id = ${teamId} AND user_id = ${user.id}
+  `
+  if (!roleRow[0] || roleRow[0].role !== 'owner') {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+
+  await sql`DELETE FROM teams WHERE id = ${teamId}`
+  return NextResponse.json({ success: true })
+}
