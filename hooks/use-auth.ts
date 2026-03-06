@@ -2,7 +2,7 @@
 
 import useSWR from 'swr'
 import { useRouter } from 'next/navigation'
-import { useCallback } from 'react'
+import React, { useCallback, useEffect } from 'react'
 
 const fetcher = (url: string) => fetch(url).then((res) => res.json())
 
@@ -53,9 +53,12 @@ export function useAuth(requireAuth = false) {
     router.push('/')
   }, [mutate, router])
 
-  if (requireAuth && !isLoading && !user) {
-    router.push('/login')
-  }
+  // redirect if auth is required and we don't have a user
+  React.useEffect(() => {
+    if (requireAuth && !isLoading && !user) {
+      router.push('/login')
+    }
+  }, [requireAuth, isLoading, user, router])
 
   return { user, isLoading, error, login, register, logout }
 }
