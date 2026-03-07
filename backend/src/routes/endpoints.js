@@ -1,15 +1,16 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { getCurrentUser } from '@/lib/auth'
-import { getDb } from '@/lib/db'
+const express = require('express');
+const router = express.Router();
+const { getDb } = require('../lib/db');
+const { getCurrentUser } = require('../lib/auth');
 
-export async function GET(req: NextRequest) {
-  const user = await getCurrentUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+// GET list (with optional projectId filter)
+router.get('/', async (req, res) => {
+  const user = await getCurrentUser(req);
+  if (!user) return res.status(401).json({ error: 'Unauthorized' });
 
-  const projectId = req.nextUrl.searchParams.get('projectId')
-
-  const sql = getDb()
-  let endpoints
+  const projectId = req.query.projectId;
+  const sql = getDb();
+  let endpoints;
 
   if (projectId) {
     endpoints = await sql`
@@ -19,9 +20,9 @@ export async function GET(req: NextRequest) {
         (SELECT COALESCE(ROUND(COUNT(*) FILTER (WHERE status_code >= 400)::numeric / NULLIF(COUNT(*)::numeric, 0) * 100, 1), 0)::float FROM api_logs WHERE endpoint_id = ae.id AND logged_at > NOW() - INTERVAL '24 hours') as error_rate_24h
       FROM api_endpoints ae
       JOIN projects p ON ae.project_id = p.id
-      WHERE ae.project_id = ${parseInt(projectId)}
+      WHERE ae.project_id = ${parseInt(projectId, 10)}
       ORDER BY ae.created_at DESC
-    `
+    `;
   } else {
     endpoints = await sql`
       SELECT ae.*, p.name as project_name,
@@ -34,59 +35,58 @@ export async function GET(req: NextRequest) {
       JOIN team_members tm ON tm.team_id = t.id
       WHERE tm.user_id = ${user.id}
       ORDER BY ae.created_at DESC
-    `
+    `;
   }
 
-  return NextResponse.json({ endpoints })
-}
+  return res.json({ endpoints });
+});
 
-export async function POST(req: NextRequest) {
-  const user = await getCurrentUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+router.post('/', async (req, res) => {
+  const user = await getCurrentUser(req);
+  if (!user) return res.status(401).json({ error: 'Unauthorized' });
 
-  const { projectId, name, method, url, expectedResponseTime } = await req.json()
+  const { projectId, name, method, url, expectedResponseTime } = req.body;
   if (!projectId || !name || !method || !url) {
-    return NextResponse.json({ error: 'All fields are required' }, { status: 400 })
+    return res.status(400).json({ error: 'All fields are required' });
   }
 
-  const sql = getDb()
-  // check that the user is owner or developer on the team that owns the project
+  const sql = getDb();
   const roleRows = await sql`
     SELECT tm.role FROM team_members tm
     JOIN projects p ON p.team_id = tm.team_id
     WHERE p.id = ${projectId} AND tm.user_id = ${user.id}
-  `
+  `;
   if (!roleRows[0] || (roleRows[0].role !== 'owner' && roleRows[0].role !== 'developer')) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    return res.status(403).json({ error: 'Forbidden' });
   }
 
   const [endpoint] = await sql`
     INSERT INTO api_endpoints (project_id, name, method, url, expected_response_time) 
     VALUES (${projectId}, ${name}, ${method}, ${url}, ${expectedResponseTime || 200})
     RETURNING *
-  `
+  `;
 
-  return NextResponse.json({ endpoint }, { status: 201 })
-}
+  return res.status(201).json({ endpoint });
+});
 
-export async function PATCH(req: NextRequest) {
-  const user = await getCurrentUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+router.patch('/', async (req, res) => {
+  const user = await getCurrentUser(req);
+  if (!user) return res.status(401).json({ error: 'Unauthorized' });
 
-  const { id, name, method, url, expectedResponseTime, status } = await req.json()
+  const { id, name, method, url, expectedResponseTime, status } = req.body;
   if (!id || !name || !method || !url) {
-    return NextResponse.json({ error: 'id,name,method,url required' }, { status: 400 })
+    return res.status(400).json({ error: 'id,name,method,url required' });
   }
 
-  const sql = getDb()
+  const sql = getDb();
   const perm = await sql`
     SELECT tm.role FROM team_members tm
     JOIN projects p ON p.team_id = tm.team_id
     JOIN api_endpoints ae ON ae.project_id = p.id
     WHERE ae.id = ${id} AND tm.user_id = ${user.id}
-  `
+  `;
   if (!perm[0] || (perm[0].role !== 'owner' && perm[0].role !== 'developer')) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    return res.status(403).json({ error: 'Forbidden' });
   }
 
   const [updated] = await sql`
@@ -94,29 +94,31 @@ export async function PATCH(req: NextRequest) {
     SET name = ${name}, method = ${method}, url = ${url}, expected_response_time = ${expectedResponseTime || 200}, status = ${status || 'active'}
     WHERE id = ${id}
     RETURNING *
-  `
+  `;
 
-  return NextResponse.json({ endpoint: updated })
-}
+  return res.json({ endpoint: updated });
+});
 
-export async function DELETE(req: NextRequest) {
-  const user = await getCurrentUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+router.delete('/', async (req, res) => {
+  const user = await getCurrentUser(req);
+  if (!user) return res.status(401).json({ error: 'Unauthorized' });
 
-  const { id } = await req.json()
-  if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 })
+  const { id } = req.body;
+  if (!id) return res.status(400).json({ error: 'id required' });
 
-  const sql = getDb()
+  const sql = getDb();
   const perm = await sql`
     SELECT tm.role FROM team_members tm
     JOIN projects p ON p.team_id = tm.team_id
     JOIN api_endpoints ae ON ae.project_id = p.id
     WHERE ae.id = ${id} AND tm.user_id = ${user.id}
-  `
+  `;
   if (!perm[0] || (perm[0].role !== 'owner' && perm[0].role !== 'developer')) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    return res.status(403).json({ error: 'Forbidden' });
   }
 
-  await sql`DELETE FROM api_endpoints WHERE id = ${id}`
-  return NextResponse.json({ success: true })
-}
+  await sql`DELETE FROM api_endpoints WHERE id = ${id}`;
+  return res.json({ success: true });
+});
+
+module.exports = router;

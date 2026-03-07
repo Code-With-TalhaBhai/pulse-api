@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import useSWR from 'swr'
 import Link from 'next/link'
 import { PageHeader } from '@/components/page-header'
+import { API_BASE, fetcher } from '@/lib/api'
 import { MethodBadge, StatusBadge } from '@/components/status-badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -24,15 +25,14 @@ import { DeleteDialog } from '@/components/ui/delete-dialog'
 import { Plus, FileText, Clock, AlertTriangle, Loader2, ExternalLink, Edit3, Trash } from 'lucide-react'
 import { toast } from 'sonner'
 
-const fetcher = (url: string) => fetch(url).then((r) => r.json())
 
 export default function EndpointsPage() {
   const searchParams = useSearchParams()
   const projectId = searchParams.get('projectId')
   const url = projectId ? `/api/endpoints?projectId=${projectId}` : '/api/endpoints'
 
-  const { data, isLoading, mutate } = useSWR(url, fetcher)
-  const { data: projectsData } = useSWR('/api/projects', fetcher)
+  const { data, isLoading, mutate } = useSWR(url.startsWith('/api') ? `${API_BASE}${url}` : url, fetcher)
+  const { data: projectsData } = useSWR(`${API_BASE}/projects`, fetcher)
   const writableProjects = projectsData?.projects?.filter(
     (p: Record<string, unknown>) =>
       p.role === 'owner' || p.role === 'developer'
@@ -74,7 +74,7 @@ export default function EndpointsPage() {
     e.preventDefault()
     setCreating(true)
     try {
-      const res = await fetch('/api/endpoints', {
+      const res = await fetch(`${API_BASE}/endpoints`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -101,7 +101,7 @@ export default function EndpointsPage() {
     if (!editId) return
     setEditing(true)
     try {
-      const res = await fetch('/api/endpoints', {
+      const res = await fetch(`${API_BASE}/endpoints`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -127,7 +127,7 @@ export default function EndpointsPage() {
     if (!deleteId) return
     setDeleting(true)
     try {
-      const res = await fetch('/api/endpoints', {
+      const res = await fetch(`${API_BASE}/endpoints`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: deleteId }),

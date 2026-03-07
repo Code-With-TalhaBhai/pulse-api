@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import useSWR from 'swr'
 import { PageHeader } from '@/components/page-header'
+import { API_BASE, fetcher } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,11 +22,10 @@ import { DeleteDialog } from '@/components/ui/delete-dialog'
 import { Plus, Users, FolderOpen, Crown, Code, Eye, Loader2, Edit3, Trash } from 'lucide-react'
 import { toast } from 'sonner'
 
-const fetcher = (url: string) => fetch(url).then((r) => r.json())
 
 function TeamMembersList({ teamId, userRole }: { teamId: number; userRole?: string }) {
-  const { data, isLoading, mutate } = useSWR(`/api/teams/${teamId}/members`, fetcher)
-  const { data: meData } = useSWR('/api/auth/me', fetcher)
+  const { data, isLoading, mutate } = useSWR(`${API_BASE}/teams/${teamId}/members`, fetcher)
+  const { data: meData } = useSWR(`${API_BASE}/auth/me`, fetcher)
   const currentUserId = meData?.id as number | undefined
 
   const [addOpen, setAddOpen] = useState(false)
@@ -219,7 +219,7 @@ function TeamMembersList({ teamId, userRole }: { teamId: number; userRole?: stri
 }
 
 export default function TeamPage() {
-  const { data, isLoading, mutate } = useSWR('/api/teams', fetcher)
+  const { data, isLoading, mutate } = useSWR(`${API_BASE}/teams`, fetcher)
   const [createOpen, setCreateOpen] = useState(false)
   const [teamName, setTeamName] = useState('')
   const [creating, setCreating] = useState(false)
@@ -240,7 +240,7 @@ export default function TeamPage() {
     e.preventDefault()
     setCreating(true)
     try {
-      const res = await fetch('/api/teams', {
+      const res = await fetch(`${API_BASE}/teams`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: teamName }),
@@ -263,7 +263,7 @@ export default function TeamPage() {
     if (!editTeamId) return
     setEditingTeam(true)
     try {
-      const res = await fetch('/api/teams', {
+      const res = await fetch(`${API_BASE}/teams`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ teamId: editTeamId, name: editTeamName }),
@@ -350,7 +350,7 @@ export default function TeamPage() {
             if (!deleteTeamId) return
             setDeletingTeam(true)
             try {
-              const res = await fetch('/api/teams', {
+              const res = await fetch(`${API_BASE}/teams`, {
                 method: 'DELETE',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ teamId: deleteTeamId }),

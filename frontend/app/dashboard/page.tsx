@@ -2,13 +2,13 @@
 
 import useSWR from 'swr'
 import { Globe, Activity, Clock, AlertTriangle, Users, Zap } from 'lucide-react'
+import { API_BASE, fetcher } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { StatCard } from '@/components/stat-card'
 import { StatusCodeBadge, MethodBadge } from '@/components/status-badge'
 import { PageHeader } from '@/components/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
 
-const fetcher = (url: string) => fetch(url).then((r) => r.json())
 
 function formatDate(date: string) {
   return new Date(date).toLocaleString('en-US', {
@@ -20,7 +20,7 @@ function formatDate(date: string) {
 }
 
 export default function DashboardOverview() {
-  const { data, isLoading } = useSWR('/api/dashboard/overview', fetcher)
+  const { data, isLoading } = useSWR(`${API_BASE}/dashboard/overview`, fetcher)
 
   if (isLoading) {
     return (

@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import useSWR from 'swr'
 import Link from 'next/link'
 import { PageHeader } from '@/components/page-header'
+import { API_BASE, fetcher } from '@/lib/api'
 import { StatusCodeBadge, MethodBadge } from '@/components/status-badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -24,7 +25,6 @@ import { DeleteDialog } from '@/components/ui/delete-dialog'
 import { ChevronLeft, ChevronRight, Filter, Plus, Edit3, Trash } from 'lucide-react'
 import { toast } from 'sonner'
 
-const fetcher = (url: string) => fetch(url).then((r) => r.json())
 
 function formatDate(date: string) {
   return new Date(date).toLocaleString('en-US', {
@@ -69,13 +69,13 @@ export default function LogsPage() {
   params.set('page', page.toString())
   params.set('limit', '25')
 
-  const { data, isLoading, mutate } = useSWR(`/api/logs?${params.toString()}`, fetcher)
+  const { data, isLoading, mutate } = useSWR(`${API_BASE}/logs?${params.toString()}`, fetcher)
 
   async function handleDeleteLog() {
     if (!deleteId) return
     setDeleting(true)
     try {
-      const res = await fetch('/api/logs', {
+      const res = await fetch(`${API_BASE}/logs`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: deleteId }),
@@ -91,12 +91,12 @@ export default function LogsPage() {
       setDeleteId(null)
     }
   }
-  const { data: teamsData } = useSWR('/api/teams', fetcher)
-  const { data: projectsData } = useSWR('/api/projects', fetcher)
+  const { data: teamsData } = useSWR(`${API_BASE}/teams`, fetcher)
+  const { data: projectsData } = useSWR(`${API_BASE}/projects`, fetcher)
 
   // available endpoints for log creation (scope by project if selected)
-  const endpointsUrl = projectId ? `/api/endpoints?projectId=${projectId}` : '/api/endpoints'
-  const { data: endpointsData } = useSWR(endpointsUrl, fetcher)
+  const endpointsUrl = projectId ? `/api/endpoints?projectId=${projectId}` : '/api/endpoints' // will be prefixed when passing to SWR
+  const { data: endpointsData } = useSWR(endpointsUrl.startsWith('/api') ? `${API_BASE}${endpointsUrl}` : endpointsUrl, fetcher)
 
   // determine if current context has at least one editable endpoint/project
   let hasWriteAccess = false
@@ -168,7 +168,7 @@ export default function LogsPage() {
                     e.preventDefault()
                     setSubmittingLog(true)
                     try {
-                      const res = await fetch('/api/logs', {
+                      const res = await fetch(`${API_BASE}/logs`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
@@ -396,7 +396,7 @@ export default function LogsPage() {
                       if (!editId) return
                       setEditSubmitting(true)
                       try {
-                        const res = await fetch('/api/logs', {
+                        const res = await fetch(`${API_BASE}/logs`, {
                           method: 'PATCH',
                           headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({

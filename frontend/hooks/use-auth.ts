@@ -3,12 +3,13 @@
 import useSWR from 'swr'
 import { useRouter } from 'next/navigation'
 import React, { useCallback, useEffect } from 'react'
+import { API_BASE, fetcher } from '@/lib/api'
 
-const fetcher = (url: string) => fetch(url).then((res) => res.json())
+// `fetcher` already prefixes API_BASE
 
 export function useAuth(requireAuth = false) {
   const router = useRouter()
-  const { data, error, isLoading, mutate } = useSWR('/api/auth/me', fetcher, {
+  const { data, error, isLoading, mutate } = useSWR(`${API_BASE}/auth/me`, fetcher, {
     revalidateOnFocus: false,
     shouldRetryOnError: false,
   })
@@ -17,7 +18,7 @@ export function useAuth(requireAuth = false) {
 
   const login = useCallback(
     async (email: string, password: string) => {
-      const res = await fetch('/api/auth/login', {
+      const res = await fetch(`${API_BASE}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
@@ -33,7 +34,7 @@ export function useAuth(requireAuth = false) {
 
   const register = useCallback(
     async (name: string, email: string, password: string) => {
-      const res = await fetch('/api/auth/register', {
+      const res = await fetch(`${API_BASE}/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, email, password }),
@@ -48,7 +49,7 @@ export function useAuth(requireAuth = false) {
   )
 
   const logout = useCallback(async () => {
-    await fetch('/api/auth/logout', { method: 'POST' })
+    await fetch(`${API_BASE}/auth/logout`, { method: 'POST' })
     await mutate(null, false)
     router.push('/')
   }, [mutate, router])

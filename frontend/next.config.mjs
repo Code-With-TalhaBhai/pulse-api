@@ -6,6 +6,15 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  // during development proxy any /api requests to the backend server
+  async rewrites() {
+    return [
+      {
+        source: '/api/:path*',
+        destination: process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:3001/api/:path*',
+      },
+    ];
+  },
 }
 
 export default nextConfig

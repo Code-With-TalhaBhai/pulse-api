@@ -1,6 +1,7 @@
 'use client'
 
 import useSWR from 'swr'
+import { API_BASE, fetcher } from '@/lib/api'
 import {
   LineChart,
   Line,
@@ -20,7 +21,6 @@ import { PageHeader } from '@/components/page-header'
 import { MethodBadge } from '@/components/status-badge'
 import { Skeleton } from '@/components/ui/skeleton'
 
-const fetcher = (url: string) => fetch(url).then((r) => r.json())
 
 const PIE_COLORS = ['#0d9488', '#14b8a6', '#f59e0b', '#ef4444']
 
@@ -30,7 +30,7 @@ function formatDate(dateStr: string) {
 }
 
 export default function AnalyticsPage() {
-  const { data, isLoading } = useSWR('/api/analytics', fetcher)
+  const { data, isLoading } = useSWR(`${API_BASE}/analytics`, fetcher)
 
   if (isLoading) {
     return (
