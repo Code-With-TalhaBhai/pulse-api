@@ -127,21 +127,8 @@ positional parameters to avoid SQL injection.
   permissions model.
 * **Pagination and filtering** – backend already supports `page`/`limit` for
   logs; similar features could be added for endpoints and teams.
-* **Deployment** – dockerize both services using the provided
-  `Dockerfile`s and `docker-compose.yml`.  Run `docker compose up --build`
-  at the workspace root to start both containers (frontend on port 3000,
-  backend on 3001).  Environment variables are read from `backend/.env` and
-  `frontend/.env.local` respectively.  Override or extend via the
-  `environment` section in the compose file.  Set up CI/CD pipelines as
-  needed and consider pushing images to a registry.
+
 * **Monitoring & logging** – add structured logging, error tracking (Sentry),
   and metrics (Prometheus) to observe API performance.
 * **Security enhancements** – rate-limit key routes, add helmet, enforce HTTPS,
   rotate session tokens, and store password hashes using bcrypt/argon2.
-
-This README should serve as a living document – feel free to update it as the
-project grows.  Happy coding!
-
----
-
-Feel free to adapt this setup for deployment (Dockerfiles, hosting, etc.).
