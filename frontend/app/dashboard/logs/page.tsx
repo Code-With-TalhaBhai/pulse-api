@@ -96,8 +96,9 @@ export default function LogsPage() {
   const { data: projectsData } = useSWR(`${API_BASE}/projects`, fetcher)
 
   // available endpoints for log creation (scope by project if selected)
-  const endpointsUrl = projectId ? `/api/endpoints?projectId=${projectId}` : '/api/endpoints' // will be prefixed when passing to SWR
-  const { data: endpointsData } = useSWR(endpointsUrl.startsWith('/api') ? `${API_BASE}${endpointsUrl}` : endpointsUrl, fetcher)
+  // build API path without leading /api; API_BASE already contains it
+  const endpointsUrl = projectId ? `/endpoints?projectId=${projectId}` : '/endpoints'
+  const { data: endpointsData } = useSWR(`${API_BASE}${endpointsUrl}`, fetcher)
 
   // determine if current context has at least one editable endpoint/project
   let hasWriteAccess = false

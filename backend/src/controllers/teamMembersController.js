@@ -3,7 +3,11 @@ const { getUserTeamRole } = require('../lib/auth');
 
 exports.listMembers = async (req, res) => {
   const user = req.user;
+  console.log('listMembers req.params:', req.params, 'originalUrl', req.originalUrl);
   const teamId = parseInt(req.params.teamId, 10);
+  if (isNaN(teamId)) {
+    return res.status(400).json({ error: 'Invalid teamId' });
+  }
   const sql = getDb();
 
   const check = await sql`SELECT id FROM team_members WHERE team_id = ${teamId} AND user_id = ${user.id}`;
@@ -26,6 +30,9 @@ exports.addMember = async (req, res) => {
   const user = req.user;
 
   const teamId = parseInt(req.params.teamId, 10);
+  if (isNaN(teamId)) {
+    return res.status(400).json({ error: 'Invalid teamId' });
+  }
   const role = await getUserTeamRole(user.id, teamId);
   if (role !== 'owner') {
     return res.status(403).json({ error: 'Only owners can add members' });
@@ -61,6 +68,9 @@ exports.updateMember = async (req, res) => {
   const user = req.user;
 
   const teamId = parseInt(req.params.teamId, 10);
+  if (isNaN(teamId)) {
+    return res.status(400).json({ error: 'Invalid teamId' });
+  }
   const role = await getUserTeamRole(user.id, teamId);
   if (role !== 'owner') {
     return res.status(403).json({ error: 'Only owners can update members' });
@@ -83,6 +93,9 @@ exports.removeMember = async (req, res) => {
   const user = req.user;
 
   const teamId = parseInt(req.params.teamId, 10);
+  if (isNaN(teamId)) {
+    return res.status(400).json({ error: 'Invalid teamId' });
+  }
   const role = await getUserTeamRole(user.id, teamId);
   if (role !== 'owner') {
     return res.status(403).json({ error: 'Only owners can remove members' });

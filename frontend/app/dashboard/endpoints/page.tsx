@@ -29,9 +29,11 @@ import { toast } from 'sonner'
 export default function EndpointsPage() {
   const searchParams = useSearchParams()
   const projectId = searchParams.get('projectId')
-  const url = projectId ? `/api/endpoints?projectId=${projectId}` : '/api/endpoints'
+  // always build a path relative to the API base (no leading /api)
+  const url = projectId ? `/endpoints?projectId=${projectId}` : '/endpoints'
 
-  const { data, isLoading, mutate } = useSWR(url.startsWith('/api') ? `${API_BASE}${url}` : url, fetcher)
+  // prefix with API_BASE unconditionally so we never end up with /api/api
+  const { data, isLoading, mutate } = useSWR(`${API_BASE}${url}`, fetcher)
   const { data: projectsData } = useSWR(`${API_BASE}/projects`, fetcher)
   const writableProjects = projectsData?.projects?.filter(
     (p: Record<string, unknown>) =>

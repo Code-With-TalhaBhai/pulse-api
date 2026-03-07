@@ -6,40 +6,49 @@ exports.listLogs = async (req, res) => {
   const { projectId, endpointId, startDate, endDate } = req.query;
   const sql = getDb();
 
-  let where = [];
-  let params = [];
+  // build dynamic WHERE clause with positional params
+  const whereClauses = [];
+  const params = [];
 
   if (projectId) {
-    where.push("ae.project_id = $1");
+    whereClauses.push(`ae.project_id = $${params.length + 1}`);
     params.push(projectId);
   } else if (endpointId) {
-    where.push("ae.id = $1");
+    whereClauses.push(`ae.id = $${params.length + 1}`);
     params.push(endpointId);
   } else {
-    where.push("tm.user_id = $1");
+    whereClauses.push(`tm.user_id = $${params.length + 1}`);
     params.push(user.id);
   }
 
   if (startDate) {
-    where.push("al.logged_at >= $" + (params.length + 1));
+    whereClauses.push(`al.logged_at >= $${params.length + 1}`);
     params.push(startDate);
   }
   if (endDate) {
-    where.push("al.logged_at <= $" + (params.length + 1));
+    whereClauses.push(`al.logged_at <= $${params.length + 1}`);
     params.push(endDate);
   }
 
-  const logs = await sql`
+  const whereSql = whereClauses.length ? 'WHERE ' + whereClauses.join(' AND ') : '';
+
+  const query = `
     SELECT al.*, ae.name as endpoint_name, ae.url as endpoint_url, ae.method as endpoint_method
     FROM api_logs al
     JOIN api_endpoints ae ON ae.id = al.endpoint_id
     JOIN projects p ON p.id = ae.project_id
     JOIN teams t ON t.id = p.team_id
     JOIN team_members tm ON tm.team_id = t.id
-    WHERE ${sql.join(where, ' AND ')}
+    ${whereSql}
     ORDER BY al.logged_at DESC
     LIMIT 1000
-  `(...params);
+  `;
+
+  // debug params
+  console.log('logsController params', params, 'isArray', Array.isArray(params));
+  // ensure we pass an array to the sql function to avoid driver errors
+  const args = Array.isArray(params) ? params : [];
+  const logs = await sql(query, args);
 
   return res.json({ logs });
 };

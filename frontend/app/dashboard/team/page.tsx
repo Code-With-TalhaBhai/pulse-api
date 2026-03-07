@@ -24,7 +24,9 @@ import { toast } from 'sonner'
 
 
 function TeamMembersList({ teamId, userRole }: { teamId: number; userRole?: string }) {
-  const { data, isLoading, mutate } = useSWR(`${API_BASE}/teams/${teamId}/members`, fetcher)
+  // avoid firing request when teamId is missing/NaN
+  const url = teamId ? `${API_BASE}/teams/${teamId}/members` : null
+  const { data, isLoading, mutate } = useSWR(url, fetcher)
   const { data: meData } = useSWR(`${API_BASE}/auth/me`, fetcher)
   const currentUserId = meData?.id as number | undefined
 
@@ -155,6 +157,7 @@ function TeamMembersList({ teamId, userRole }: { teamId: number; userRole?: stri
                   onClick={() => {
                     const newRole = prompt('Enter new role (owner/developer/viewer):', m.role as string)
                     if (newRole && newRole !== m.role) {
+                      if (!teamId) return;
                       fetch(`/api/teams/${teamId}/members`, {
                         method: 'PATCH',
                         credentials: 'include',
@@ -196,6 +199,7 @@ function TeamMembersList({ teamId, userRole }: { teamId: number; userRole?: stri
             if (!deleteMember) return
             setDeleting(true)
             try {
+              if (!teamId) throw new Error('Invalid team')
               const res = await fetch(`/api/teams/${teamId}/members`, {
                 method: 'DELETE',
                 credentials: 'include',

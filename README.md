@@ -44,7 +44,9 @@ handlers were migrated to the Express backend under `backend/src/routes`.
 The shared helpers (`db`, `auth`) live in `backend/src/lib`.  Controllers, middlewares and route modules are grouped under `backend/src` (see
 `controllers/`, `middlewares/`, `routes/`).  An `auth` middleware sits in
 `middlewares/auth.js` and centralizes session validation so handlers can
-access `req.user` directly.  Empty `services/` and `utils/` directories are
+access `req.user` directly.  It also bypasses `OPTIONS` requests (CORS
+preflight) to avoid 401 responses when the browser checks endpoints like
+`POST /teams` or `PATCH /projects`.  Empty `services/` and `utils/` directories are
 provided for future business logic and utilities.
 
 Frontend no longer imports the helpers; instead it uses HTTP requests to the API.

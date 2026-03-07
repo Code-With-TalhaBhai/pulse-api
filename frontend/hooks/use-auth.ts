@@ -24,7 +24,7 @@ export function useAuth(requireAuth = false) {
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error)
-      await mutate()
+      await mutate({ user: json.user }, false)
       router.push('/dashboard')
       return json.user
     },
@@ -39,7 +39,7 @@ export function useAuth(requireAuth = false) {
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json.error)
-      await mutate()
+      await mutate({ user: json.user }, false)
       router.push('/dashboard')
       return json.user
     },
