@@ -1,7 +1,10 @@
 'use client'
 
-import { useState } from 'react'
-import { useSearchParams } from 'next/navigation'
+// endpoints page relies on client‑side search params; disable static prerendering
+export const dynamic = 'force-dynamic'
+
+import { useState, useEffect } from 'react'
+// useSearchParams triggers CSR bailout during prerender, so read params in useEffect
 import useSWR from 'swr'
 import Link from 'next/link'
 import { PageHeader } from '@/components/page-header'
@@ -27,13 +30,17 @@ import { toast } from 'sonner'
 
 
 export default function EndpointsPage() {
-  const searchParams = useSearchParams()
-  const projectId = searchParams.get('projectId')
-  // always build a path relative to the API base (no leading /api)
-  const url = projectId ? `/endpoints?projectId=${projectId}` : '/endpoints'
+  // derive projectId from window location once on client
+  const [projectId, setProjectId] = useState<string | null>(null);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setProjectId(params.get('projectId'));
+  }, []);
 
-  // prefix with API_BASE unconditionally so we never end up with /api/api
-  const { data, isLoading, mutate } = useSWR(`${API_BASE}${url}`, fetcher)
+  const url = projectId ? `/endpoints?projectId=${projectId}` : '/api/endpoints'
+
+  const { data, isLoading, mutate } = useSWR(url.startsWith('/api') ? `${API_BASE}${url}` : url, fetcher)
+  // const { data, isLoading, mutate } = useSWR(`${API_BASE}${url}`, fetcher)
   const { data: projectsData } = useSWR(`${API_BASE}/projects`, fetcher)
   const writableProjects = projectsData?.projects?.filter(
     (p: Record<string, unknown>) =>

@@ -11,7 +11,7 @@ const app = express();
 const port = process.env.PORT || 3001;
 
 // allow frontend to call us (adjust origin in production as needed)
-app.use(cors({ origin: true, credentials: true }));
+app.use(cors({ origin: ['http://localhost:3000','https://pulse-api-frontend.vercel.app/'], credentials: true }));
 app.use(express.json());
 app.use(cookieParser());
 // apply rate limiting globally

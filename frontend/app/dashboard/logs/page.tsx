@@ -1,7 +1,10 @@
 'use client'
 
-import { useState } from 'react'
-import { useSearchParams } from 'next/navigation'
+// runtime rendering required when using useSearchParams
+export const dynamic = 'force-dynamic'
+
+import { useState, useEffect } from 'react'
+// avoid useSearchParams in SSR, use URLSearchParams in effect
 import useSWR from 'swr'
 import Link from 'next/link'
 import { PageHeader } from '@/components/page-header'
@@ -37,9 +40,13 @@ function formatDate(date: string) {
 }
 
 export default function LogsPage() {
-  const searchParams = useSearchParams()
-  const endpointId = searchParams.get('endpointId')
-  const projectId = searchParams.get('projectId')
+  const [endpointId, setEndpointId] = useState<string | null>(null);
+  const [projectId, setProjectId] = useState<string | null>(null);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setEndpointId(params.get('endpointId'));
+    setProjectId(params.get('projectId'));
+  }, []);
   const [page, setPage] = useState(1)
   const [statusFilter, setStatusFilter] = useState<string>('all')
 
