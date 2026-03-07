@@ -35,7 +35,7 @@ router.post('/login', async (req, res) => {
 
     return res.json({ user: { id: user.id, name: user.name, email: user.email } });
   } catch (err) {
-    console.error(err);
+    console.log('error is',err);
     return res.status(500).json({ error: 'Internal server error' });
   }
 });

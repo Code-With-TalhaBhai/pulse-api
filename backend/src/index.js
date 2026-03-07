@@ -1,11 +1,15 @@
 const express = require('express');
 const cookieParser = require('cookie-parser');
+const cors = require('cors');
 const dotenv = require('dotenv');
 
 dotenv.config();
 const app = express();
 const port = process.env.PORT || 3001;
+console.log('Starting backend server with config:',process.env.DATABASE_URL, process.env.NODE_ENV ? `NODE_ENV=${process.env.NODE_ENV}` : 'NODE_ENV not set');
 
+// allow frontend to call us (adjust origin in production as needed)
+app.use(cors({ origin: true, credentials: true }));
 app.use(express.json());
 app.use(cookieParser());
 
