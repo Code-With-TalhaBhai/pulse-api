@@ -10,8 +10,21 @@ dotenv.config();
 const app = express();
 const port = process.env.PORT || 3001;
 
-// allow frontend to call us (adjust origin in production as needed)
-app.use(cors({ origin: ['http://localhost:3000','https://pulse-api-frontend.vercel.app'], credentials: true }));
+// allow frontend to call us; origin can be configured via env in production
+const allowedOrigins = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(',')
+  : ['http://localhost:3000'];
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // allow requests with no origin (e.g. mobile apps, curl)
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.includes(origin)) return callback(null, true);
+      callback(new Error('CORS not allowed by origin'));
+    },
+    credentials: true,
+  })
+);
 app.use(express.json());
 app.use(cookieParser());
 // apply rate limiting globally

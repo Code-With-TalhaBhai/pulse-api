@@ -23,13 +23,17 @@ exports.login = async (req, res) => {
 
     const token = await createSession(user.id);
 
-    res.cookie('session', token, {
+    const cookieOptions = {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
       maxAge: 7 * 24 * 60 * 60 * 1000,
       path: '/',
-    });
+    };
+    if (process.env.COOKIE_DOMAIN) {
+      cookieOptions.domain = process.env.COOKIE_DOMAIN;
+    }
+    res.cookie('session', token, cookieOptions);
 
     return res.json({ user: { id: user.id, name: user.name, email: user.email } });
   } catch (err) {
@@ -87,11 +91,16 @@ exports.register = async (req, res) => {
 };
 
 exports.logout = (req, res) => {
-  res.clearCookie('session', {
+  // clear with same options used for set
+  const clearOpts = {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
     path: '/',
-  });
+  };
+  if (process.env.COOKIE_DOMAIN) {
+    clearOpts.domain = process.env.COOKIE_DOMAIN;
+  }
+  res.clearCookie('session', clearOpts);
   return res.json({ success: true });
 };
