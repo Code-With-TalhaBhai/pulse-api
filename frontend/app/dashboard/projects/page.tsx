@@ -56,6 +56,7 @@ export default function ProjectsPage() {
     try {
       const res = await fetch(`${API_BASE}/projects`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, description, teamId: parseInt(teamId) }),
       })
@@ -80,6 +81,7 @@ export default function ProjectsPage() {
     try {
       const res = await fetch(`${API_BASE}/projects`, {
         method: 'PATCH',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: editId, name: editName, description: editDescription }),
       })
@@ -101,6 +103,7 @@ export default function ProjectsPage() {
     try {
       const res = await fetch(`${API_BASE}/projects`, {
         method: 'DELETE',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: deleteId }),
       })

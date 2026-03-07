@@ -77,6 +77,7 @@ export default function LogsPage() {
     try {
       const res = await fetch(`${API_BASE}/logs`, {
         method: 'DELETE',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: deleteId }),
       })
@@ -170,6 +171,7 @@ export default function LogsPage() {
                     try {
                       const res = await fetch(`${API_BASE}/logs`, {
                         method: 'POST',
+                        credentials: 'include',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
                           endpointId: parseInt(logEndpoint),
@@ -398,6 +400,7 @@ export default function LogsPage() {
                       try {
                         const res = await fetch(`${API_BASE}/logs`, {
                           method: 'PATCH',
+                          credentials: 'include',
                           headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({
                             id: editId,

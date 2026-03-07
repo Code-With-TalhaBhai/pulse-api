@@ -76,6 +76,7 @@ export default function EndpointsPage() {
     try {
       const res = await fetch(`${API_BASE}/endpoints`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...form,
@@ -103,6 +104,7 @@ export default function EndpointsPage() {
     try {
       const res = await fetch(`${API_BASE}/endpoints`, {
         method: 'PATCH',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           id: editId,
@@ -129,6 +131,7 @@ export default function EndpointsPage() {
     try {
       const res = await fetch(`${API_BASE}/endpoints`, {
         method: 'DELETE',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: deleteId }),
       })

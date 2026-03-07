@@ -3,6 +3,9 @@ const cookieParser = require('cookie-parser');
 const cors = require('cors');
 const dotenv = require('dotenv');
 
+// custom middleware
+const rateLimiter = require('./middlewares/rateLimiter');
+
 dotenv.config();
 const app = express();
 const port = process.env.PORT || 3001;
@@ -12,6 +15,8 @@ console.log('Starting backend server with config:',process.env.DATABASE_URL, pro
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json());
 app.use(cookieParser());
+// apply rate limiting globally
+app.use(rateLimiter);
 
 // mount routers
 app.use('/api/auth', require('./routes/auth'));

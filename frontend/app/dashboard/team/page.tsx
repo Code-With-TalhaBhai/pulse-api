@@ -45,8 +45,7 @@ function TeamMembersList({ teamId, userRole }: { teamId: number; userRole?: stri
     setAdding(true)
     try {
       const res = await fetch(`/api/teams/${teamId}/members`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',        credentials: 'include',        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, memberRole: role }),
       })
       const json = await res.json()
@@ -158,6 +157,7 @@ function TeamMembersList({ teamId, userRole }: { teamId: number; userRole?: stri
                     if (newRole && newRole !== m.role) {
                       fetch(`/api/teams/${teamId}/members`, {
                         method: 'PATCH',
+                        credentials: 'include',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ memberId: m.id, newRole }),
                       }).then((r) => r.ok && mutate())
@@ -198,6 +198,7 @@ function TeamMembersList({ teamId, userRole }: { teamId: number; userRole?: stri
             try {
               const res = await fetch(`/api/teams/${teamId}/members`, {
                 method: 'DELETE',
+                credentials: 'include',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ memberId: deleteMember.id }),
               })
@@ -242,6 +243,7 @@ export default function TeamPage() {
     try {
       const res = await fetch(`${API_BASE}/teams`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: teamName }),
       })
@@ -264,8 +266,7 @@ export default function TeamPage() {
     setEditingTeam(true)
     try {
       const res = await fetch(`${API_BASE}/teams`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'PATCH',        credentials: 'include',        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ teamId: editTeamId, name: editTeamName }),
       })
       const json = await res.json()
@@ -351,8 +352,7 @@ export default function TeamPage() {
             setDeletingTeam(true)
             try {
               const res = await fetch(`${API_BASE}/teams`, {
-                method: 'DELETE',
-                headers: { 'Content-Type': 'application/json' },
+                method: 'DELETE',                credentials: 'include',                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ teamId: deleteTeamId }),
               })
               if (!res.ok) throw new Error('failed')

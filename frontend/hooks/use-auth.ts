@@ -9,7 +9,7 @@ import { API_BASE, fetcher } from '@/lib/api'
 
 export function useAuth(requireAuth = false) {
   const router = useRouter()
-  const { data, error, isLoading, mutate } = useSWR(`${API_BASE}/auth/me`, fetcher, {
+  const { data, error, isLoading, mutate } = useSWR('/auth/me', fetcher, {
     revalidateOnFocus: false,
     shouldRetryOnError: false,
   })
@@ -19,8 +19,7 @@ export function useAuth(requireAuth = false) {
   const login = useCallback(
     async (email: string, password: string) => {
       const res = await fetch(`${API_BASE}/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',        credentials: 'include',        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       })
       const json = await res.json()
@@ -35,8 +34,7 @@ export function useAuth(requireAuth = false) {
   const register = useCallback(
     async (name: string, email: string, password: string) => {
       const res = await fetch(`${API_BASE}/auth/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',        credentials: 'include',        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, email, password }),
       })
       const json = await res.json()
@@ -49,7 +47,7 @@ export function useAuth(requireAuth = false) {
   )
 
   const logout = useCallback(async () => {
-    await fetch(`${API_BASE}/auth/logout`, { method: 'POST' })
+    await fetch(`${API_BASE}/auth/logout`, { method: 'POST', credentials: 'include' })
     await mutate(null, false)
     router.push('/')
   }, [mutate, router])

@@ -41,8 +41,13 @@ This repository now hosts a **separated frontend and backend** architecture:
 The old Next.js `app/api/` directory has been removed.  All route
 handlers were migrated to the Express backend under `backend/src/routes`.
 
-The shared helpers (`db`, `auth`) live in `backend/src/lib`.  Frontend
-code no longer imports them; instead it uses HTTP requests to the API.
+The shared helpers (`db`, `auth`) live in `backend/src/lib`.  Controllers, middlewares and route modules are grouped under `backend/src` (see
+`controllers/`, `middlewares/`, `routes/`).  An `auth` middleware sits in
+`middlewares/auth.js` and centralizes session validation so handlers can
+access `req.user` directly.  Empty `services/` and `utils/` directories are
+provided for future business logic and utilities.
+
+Frontend no longer imports the helpers; instead it uses HTTP requests to the API.
 
 ---
 
