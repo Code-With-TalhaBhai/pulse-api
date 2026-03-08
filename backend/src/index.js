@@ -12,8 +12,11 @@ const port = process.env.PORT || 3001;
 
 // allow frontend to call us; origin can be configured via env in production
 const allowedOrigins = process.env.CORS_ORIGIN
-  ? process.env.CORS_ORIGIN.split(',')
+  ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
   : ['http://localhost:3000'];
+
+console.log('CORS allowed origins:', allowedOrigins);
+console.log('COOKIE_DOMAIN:', process.env.COOKIE_DOMAIN);
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -43,6 +46,12 @@ app.use('/api/logs', require('./routes/logs'));
 
 app.get('/', (req, res) => {
   res.send('Backend API running');
+});
+
+// generic error handler to catch unexpected errors and log them
+app.use((err, req, res, next) => {
+  console.error('Unhandled error in express:', err);
+  res.status(500).json({ error: 'Internal server error' });
 });
 
 app.listen(port, () => {

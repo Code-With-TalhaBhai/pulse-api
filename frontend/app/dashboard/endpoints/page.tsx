@@ -37,7 +37,7 @@ export default function EndpointsPage() {
     setProjectId(params.get('projectId'));
   }, []);
 
-  const url = projectId ? `/endpoints?projectId=${projectId}` : '/api/endpoints'
+  const url = projectId ? `/endpoints?projectId=${projectId}` : '/endpoints'
 
   const { data, isLoading, mutate } = useSWR(url.startsWith('/api') ? `${API_BASE}${url}` : url, fetcher)
   // const { data, isLoading, mutate } = useSWR(`${API_BASE}${url}`, fetcher)

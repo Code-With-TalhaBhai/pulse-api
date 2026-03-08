@@ -31,8 +31,18 @@ exports.login = async (req, res) => {
       path: '/',
     };
     if (process.env.COOKIE_DOMAIN) {
-      cookieOptions.domain = process.env.COOKIE_DOMAIN;
+      // some hosts mistakenly include protocol; strip it if needed
+      let dom = process.env.COOKIE_DOMAIN;
+      try {
+        if (dom.startsWith('http')) {
+          dom = new URL(dom).hostname;
+        }
+      } catch (e) {
+        // fall through, we'll just assign whatever was given
+      }
+      cookieOptions.domain = dom;
     }
+    console.log('login setting cookie options', cookieOptions);
     res.cookie('session', token, cookieOptions);
 
     return res.json({ user: { id: user.id, name: user.name, email: user.email } });
